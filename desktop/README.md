@@ -12,7 +12,9 @@ Le code desktop doit donc rester ici, jamais dans ces dossiers.
 | Fichier | Rôle |
 |---|---|
 | `discord-bridge.js` | observe la lecture et envoie le morceau en cours à Rust pour Discord Rich Presence |
+| `media-bridge.js` | donne à Rust les commandes de lecture (lecture/pause, suivant, précédent) pour le menu du tray et les touches multimédia, et lui signale le morceau en cours |
 
-Le pont ne dépend que de `#audio-player`, `#video-player`, de
-`navigator.mediaSession` et du titre de la page. Si Monochrome change l'un de
-ces points, c'est ici qu'il faut adapter.
+Les ponts ne dépendent que de `#audio-player`, `#video-player`, `#prev-btn`,
+`#next-btn`, du bouton `.play-pause-btn`, de `navigator.mediaSession` et du
+titre de la page. Si Monochrome change l'un de ces points, c'est ici qu'il
+faut adapter.
