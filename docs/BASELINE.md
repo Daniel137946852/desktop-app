@@ -64,7 +64,7 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 - [ ] « No update ready » est grisé quand il n'y a pas de mise à jour
 - [ ] « Quit » ferme l'app
 
-**Connexion par le navigateur (étape 7, version installée)**
+**Connexion par le navigateur (étape 7)**
 - [ ] « Connect with Google » : le navigateur du système s'ouvre sur la page de Google (aucune fenêtre intégrée)
 - [ ] Après la connexion, le navigateur propose d'ouvrir Monochrome Desktop ; l'app revient au premier plan, se recharge et affiche « Signed in as … »
 - [ ] Idem avec GitHub et Discord
@@ -141,7 +141,7 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 | `src-tauri/Cargo.toml` | plugin `deep-link`, et fonction `deep-link` du plugin `single-instance` |
 | `src-tauri/src/tray.rs`, `settings.rs`, `lib.rs` | case « Sign in via system browser » dans le menu du tray (cochée par défaut, mémorisée), branchement du tout |
 
-**Ce que je n'ai pas pu vérifier :** que le serveur d'authentification (`auth.monochrome.st`) accepte ce retour pour l'application de bureau. C'est le mécanisme de l'app mobile, qui ne dépend pas du client, mais je n'ai aucun accès au serveur. Si la connexion échoue avec « Login failed », décocher « Sign in via system browser » dans le tray rétablit l'ancien comportement. Le protocole `monochrome://` n'est enregistré que par le programme d'installation : une version non installée (lancée depuis les sources) l'enregistre elle-même à chaque démarrage, mais pas une version portable.
+**Ce que je n'ai pas pu vérifier :** que le serveur d'authentification (`auth.monochrome.st`) accepte ce retour pour l'application de bureau. C'est le mécanisme de l'app mobile, qui ne dépend pas du client, mais je n'ai aucun accès au serveur. Si la connexion échoue avec « Login failed », décocher « Sign in via system browser » dans le tray rétablit l'ancien comportement. Le protocole `monochrome://` est enregistré par le programme d'installation, et aussi par l'app elle-même à chaque lancement (pour l'utilisateur courant, sous Windows et Linux) : une version portable, un simple `.exe`, reçoit donc elle aussi le retour de la connexion. Il pointe vers l'exécutable en cours, même déplacé.
 
 ## Changements de l'étape 6 (interface et polices)
 
@@ -190,6 +190,8 @@ Choix à connaître : « Close to tray » est **activé par défaut** (la croix 
 | Défaut de Cargo | 24,55 Mo (25 745 920 octets) |
 | Optimisé (`Cargo.toml`) | 20,44 Mo (21 429 248 octets) |
 | Gain | −4,12 Mo, soit −16,8 % |
+
+Mesure refaite après l'étape 7 (avec en plus le plugin `deep-link`) : défaut de Cargo 25,27 Mo (26 495 488 octets), optimisé 21,01 Mo (22 026 240 octets), soit −4,26 Mo (−16,9 %).
 
 Mesure refaite après l'étape 5 (avec en plus le plugin `global-shortcut`) :
 
