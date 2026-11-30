@@ -20,6 +20,11 @@
       "endpoints": [
         "https://github.com/monochrome-music/desktop-app/releases/latest/download/latest.json"
       ]
+    },
+    "deep-link": {
+      "desktop": {
+        "schemes": ["monochrome"]
+      }
     }
   },
   "bundle": {
