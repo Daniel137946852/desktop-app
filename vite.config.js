@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
 import blobAssetPlugin from "./vite-plugin-blob.js";
 import svgUse from "./vite-plugin-svg-use.js";
+import desktopPlugin from "./desktop/vite-plugin-desktop.js";
 import { VitePWA } from "vite-plugin-pwa";
 
 const host = process.env.TAURI_DEV_HOST;
@@ -21,15 +21,21 @@ export default defineConfig(async () => ({
   envPrefix: ['VITE_', 'TAURI_ENV_*'],
   plugins: [
     tauriPwaStub(),
-    react(),
     blobAssetPlugin(),
     svgUse(),
+    // Polices embarquees, plus de requete vers Google au lancement (voir le plugin).
+    isTauri && desktopPlugin(),
     !isTauri && VitePWA({ registerType: 'autoUpdate' }),
   ].filter(Boolean),
 
   clearScreen: false,
 
   base: "./",
+
+  build: {
+    // Calculer la taille gzip de chaque fichier ralentit le build pour rien.
+    reportCompressedSize: false,
+  },
 
   resolve: {
     alias: {
