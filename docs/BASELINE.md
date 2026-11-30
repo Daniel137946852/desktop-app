@@ -64,6 +64,18 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 - [ ] « No update ready » est grisé quand il n'y a pas de mise à jour
 - [ ] « Quit » ferme l'app
 
+**Popups et CSP (étape 8)**
+- [ ] Un lien externe de l'app (GitHub dans « À propos », Ko-fi, un lien d'album vers AOTY) s'ouvre dans le **navigateur du système**, sans fenêtre intégrée
+- [ ] Clic droit sur un album > « Open in new tab » : une fenêtre de l'app s'ouvre sur cet album
+- [ ] Réglages > Last.fm (ou Libre.fm) > Connect : la fenêtre de connexion s'ouvre sur la page du service, comme avant
+- [ ] Aucun message `Refused to ...` dans la console au démarrage (voir docs/SECURITE.md pour l'ouvrir)
+- [ ] Pochettes, lecture, paroles, visualiseur (butterchurn), égaliseur : tout s'affiche
+- [ ] Thème personnalisé (réglages d'apparence) : les couleurs s'appliquent, y compris après relance
+- [ ] Police par URL (réglages d'apparence) : la police s'applique
+- [ ] Conversion audio / téléchargement avec conversion (ffmpeg) : fonctionne
+- [ ] Salon d'écoute : un lien YouTube s'affiche en lecteur intégré, un GIF Tenor s'affiche
+- [ ] Un site tiers ne peut plus charger de script dans l'app : dans la console, `document.head.append(Object.assign(document.createElement('script'),{src:'https://example.com/x.js'}))` donne un message `Refused to load the script`
+
 **Connexion par le navigateur (étape 7)**
 - [ ] « Connect with Google » : le navigateur du système s'ouvre sur la page de Google (aucune fenêtre intégrée)
 - [ ] Après la connexion, le navigateur propose d'ouvrir Monochrome Desktop ; l'app revient au premier plan, se recharge et affiche « Signed in as … »
@@ -130,6 +142,18 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 | `src-tauri/src/lib.rs` | plus de `unwrap()` pouvant faire planter (popup, tray, verrous) ; mise à jour déléguée à `updater.rs` |
 | `src-tauri/src/updater.rs` | nouveau : téléchargement en arrière-plan, installation au clic |
 | `.github/workflows/check.yml` | nouveau : vérifie que tout compile, sans rien publier (voir ci-dessous) |
+
+## Changements de l'étape 8 (popups et CSP)
+
+| Fichier | Changement |
+|---|---|
+| `src-tauri/src/popups.rs` | nouveau : règle des fenêtres demandées par la page (`about:blank` et pages de l'app dans l'app, autres sites `http(s)` dans le navigateur du système, le reste refusé), avec ses tests |
+| `src-tauri/src/lib.rs` | `on_new_window` applique cette règle |
+| `src-tauri/tauri.conf.json` | CSP (avant : `null`), `devCsp` à `null`, injection de jeton désactivée pour `style-src` |
+| `.github/workflows/check.yml` | lance `cargo test` |
+| `docs/SECURITE.md` | nouveau : le détail de chaque choix, et ce que la CSP ne couvre pas |
+
+**Ce que je n'ai pas pu vérifier :** le comportement de la CSP à l'exécution. Elle ne se juge qu'en lançant l'app, et `tracks.monochrome.st` était hors service au moment de l'écriture : les parcours réseau (recherche, lecture) n'ont donc pas pu être essayés avec elle. La checklist « Popups et CSP » ci-dessus est à passer sur l'exe de test.
 
 ## Changements de l'étape 7 (connexion par le navigateur)
 
