@@ -1,8 +1,10 @@
 name: Release test
 
-# Construit un installeur Windows de TEST, sans rien publier : l'installeur est
-# un "artifact" de l'execution (onglet Actions > cette execution > Artifacts,
-# conserve 14 jours). Mode d'emploi : docs/TEST-RELEASE.md.
+# Construit une version Windows de TEST, sans rien publier, sous deux formes :
+# - un .exe "portable" a lancer directement (artifact monochrome-desktop-test-portable) ;
+# - un installeur (artifact monochrome-desktop-test-windows).
+# Ce sont des "artifacts" de l'execution (onglet Actions > cette execution >
+# Artifacts, conserves 14 jours). Mode d'emploi : docs/TEST-RELEASE.md.
 #
 # Lancement : automatiquement a chaque envoi sur la branche `release-test`,
 # ou a la main (Actions > Release test > Run workflow) une fois ce fichier
@@ -91,5 +93,30 @@ jobs:
         with:
           name: monochrome-desktop-test-windows
           path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      # Le .exe que l'installeur embarque est celui que Cargo vient de
+      # produire, avec la configuration de test (identifiant, pas de mise a
+      # jour) : l'interface y est incluse, il fonctionne seul. Il lui faut
+      # seulement WebView2, deja present sur Windows 11.
+      - name: Collect the portable exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force portable | Out-Null
+          Copy-Item src-tauri/target/release/monochromedesktop.exe "portable/Monochrome Desktop Test.exe"
+          $exe = Get-Item "portable/Monochrome Desktop Test.exe"
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+          $mb = [math]::Round($exe.Length / 1MB, 2)
+          "$($exe.Name) : $mb MB"
+          "SHA-256 : $hash"
+          "### $($exe.Name) (portable)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "Taille : $mb MB" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "SHA-256 : $hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monochrome-desktop-test-portable
+          path: portable/*.exe
           if-no-files-found: error
           retention-days: 14
