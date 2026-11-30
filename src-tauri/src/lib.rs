@@ -1,9 +1,15 @@
-use std::sync::{Mutex, MutexGuard};
+use std::{
+    sync::{Mutex, MutexGuard},
+    time::Duration,
+};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
+    webview::PageLoadEvent,
+    window::Color,
     Manager, WebviewUrl, WebviewWindowBuilder,
 };
+use tauri_plugin_window_state::StateFlags;
 
 mod discord;
 mod updater;
@@ -29,6 +35,27 @@ fn rpc_label(enabled: bool) -> &'static str {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Doit rester le premier plugin : une 2e instance ne doit rien lancer,
+        // seulement ramener la fenêtre existante au premier plan.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
+        // Mémorise taille, position et état agrandi de la fenêtre principale.
+        // Pas la visibilité (gérée plus bas) ni les popups de connexion.
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(
+                    StateFlags::SIZE
+                        | StateFlags::POSITION
+                        | StateFlags::MAXIMIZED,
+                )
+                .with_filter(|label| label == "main")
+                .build(),
+        )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -53,6 +80,17 @@ pub fn run() {
 
             let window_handle = app.handle().clone();
 
+            // Premier lancement (aucune taille mémorisée) : plein écran,
+            // comme avant. Ensuite le plugin restaure la fenêtre à l'identique.
+            let first_launch = app
+                .path()
+                .app_config_dir()
+                .map(|dir| {
+                    !dir.join(tauri_plugin_window_state::DEFAULT_FILENAME)
+                        .exists()
+                })
+                .unwrap_or(true);
+
             WebviewWindowBuilder::new(
                 app,
                 "main",
@@ -60,7 +98,16 @@ pub fn run() {
             )
             .title("Monochrome Desktop")
             .resizable(true)
-            .maximized(true)
+            .min_inner_size(400.0, 500.0)
+            .maximized(first_launch)
+            // Cachée et noire jusqu'à la fin du chargement : plus de flash blanc.
+            .visible(false)
+            .background_color(Color(0, 0, 0, 255))
+            .on_page_load(|window, payload| {
+                if payload.event() == PageLoadEvent::Finished {
+                    let _ = window.show();
+                }
+            })
             .initialization_script(DISCORD_BRIDGE)
             .on_new_window(move |url, features| {
                 // Même nanoseconde = même label = erreur de création : on
@@ -98,6 +145,21 @@ pub fn run() {
                 }
             })
             .build()?;
+
+            // Filet de sécurité : si la page ne finit jamais de charger
+            // (réseau, erreur), la fenêtre ne doit pas rester invisible.
+            let fallback_handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(8));
+
+                if let Some(window) =
+                    fallback_handle.get_webview_window("main")
+                {
+                    if !window.is_visible().unwrap_or(true) {
+                        let _ = window.show();
+                    }
+                }
+            });
 
             let toggle_rpc = MenuItem::with_id(
                 app,
