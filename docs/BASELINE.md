@@ -108,6 +108,16 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 | `src-tauri/src/lib.rs` | une seule instance (relancer l'app ramène la fenêtre existante) ; taille, position et état agrandi mémorisés ; fenêtre cachée et noire jusqu'à la fin du chargement (plus de flash blanc), avec un filet de sécurité à 8 s ; taille minimale 400×500 |
 | `.github/workflows/size.yml` | nouveau : mesure la taille de l'exe avec le profil par défaut de Cargo puis avec le profil optimisé |
 
+**Mesure faite par `size.yml`** (Windows, exe seul sans installeur, même code des deux côtés, interface web embarquée) :
+
+| Profil | Taille de l'exe |
+|---|---|
+| Défaut de Cargo | 24,55 Mo (25 745 920 octets) |
+| Optimisé (`Cargo.toml`) | 20,44 Mo (21 429 248 octets) |
+| Gain | −4,12 Mo, soit −16,8 % |
+
+Reste à mesurer : la taille de l'installeur, le temps de démarrage et la mémoire (voir « Mesures à faire »).
+
 À noter : `src-tauri/Cargo.lock` ne contient pas encore les deux nouveaux plugins. Cargo les ajoute tout seul au premier build (la CI n'utilise pas `--locked`) ; pour figer le fichier, lancer une fois `cargo check` sur une machine équipée et committer le résultat.
 
 ## Changements de l'étape 3 (Discord)
