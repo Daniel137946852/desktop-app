@@ -64,6 +64,17 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 - [ ] « No update ready » est grisé quand il n'y a pas de mise à jour
 - [ ] « Quit » ferme l'app
 
+**Connexion par le navigateur (étape 7, version installée)**
+- [ ] « Connect with Google » : le navigateur du système s'ouvre sur la page de Google (aucune fenêtre intégrée)
+- [ ] Après la connexion, le navigateur propose d'ouvrir Monochrome Desktop ; l'app revient au premier plan, se recharge et affiche « Signed in as … »
+- [ ] Idem avec GitHub et Discord
+- [ ] La bibliothèque (playlists, favoris) se synchronise après la connexion
+- [ ] Se déconnecter puis se reconnecter fonctionne
+- [ ] Coller `monochrome://auth-callback?secret=test` dans le navigateur **sans** avoir cliqué sur « Connect » : l'app ne se connecte pas (lien ignoré)
+- [ ] App fermée pendant la connexion : le lien relance l'app mais ne connecte pas (voulu, il suffit de recommencer)
+- [ ] Case « Sign in via system browser » décochée : l'ancien comportement revient
+- [ ] En cas d'échec : message « Login failed » lisible, sans app bloquée
+
 **Interface et polices (étape 6)**
 - [ ] L'interface s'affiche en Inter dès le premier affichage, y compris **sans réseau** (couper le Wi-Fi avant de lancer)
 - [ ] Aucune requête vers `fonts.googleapis.com` ni `fonts.gstatic.com` au démarrage
@@ -119,6 +130,18 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 | `src-tauri/src/lib.rs` | plus de `unwrap()` pouvant faire planter (popup, tray, verrous) ; mise à jour déléguée à `updater.rs` |
 | `src-tauri/src/updater.rs` | nouveau : téléchargement en arrière-plan, installation au clic |
 | `.github/workflows/check.yml` | nouveau : vérifie que tout compile, sans rien publier (voir ci-dessous) |
+
+## Changements de l'étape 7 (connexion par le navigateur)
+
+| Fichier | Changement |
+|---|---|
+| `src-tauri/src/auth.rs` | nouveau : ouvre l'adresse de connexion du fournisseur dans le navigateur du système, reçoit le lien `monochrome://auth-callback?...` au retour et le transmet à la page. Le lien n'est accepté que si une connexion a été lancée depuis l'app il y a moins de 10 minutes, et une seule fois (sans cela, une page web pourrait connecter l'app au compte d'un tiers) |
+| `desktop/auth-bridge.js` | nouveau : transforme la requête de connexion en connexion « native » (le mécanisme de l'app mobile de Monochrome, côté serveur `/api/native/oauth/callback`), puis enregistre le jeton reçu et recharge la page |
+| `src-tauri/tauri.conf.json` | déclare le protocole `monochrome://` (le programme d'installation l'enregistre) |
+| `src-tauri/Cargo.toml` | plugin `deep-link`, et fonction `deep-link` du plugin `single-instance` |
+| `src-tauri/src/tray.rs`, `settings.rs`, `lib.rs` | case « Sign in via system browser » dans le menu du tray (cochée par défaut, mémorisée), branchement du tout |
+
+**Ce que je n'ai pas pu vérifier :** que le serveur d'authentification (`auth.monochrome.st`) accepte ce retour pour l'application de bureau. C'est le mécanisme de l'app mobile, qui ne dépend pas du client, mais je n'ai aucun accès au serveur. Si la connexion échoue avec « Login failed », décocher « Sign in via system browser » dans le tray rétablit l'ancien comportement. Le protocole `monochrome://` n'est enregistré que par le programme d'installation : une version non installée (lancée depuis les sources) l'enregistre elle-même à chaque démarrage, mais pas une version portable.
 
 ## Changements de l'étape 6 (interface et polices)
 

@@ -178,6 +178,14 @@ pub fn build(app: &mut tauri::App) -> tauri::Result<()> {
         settings.media_keys,
         None::<&str>,
     )?;
+    let login_item = CheckMenuItem::with_id(
+        app,
+        "system_browser_login",
+        "Sign in via system browser",
+        true,
+        settings.system_browser_login,
+        None::<&str>,
+    )?;
 
     // Désactivée tant qu'aucune mise à jour n'est prête (voir updater.rs).
     let update_item = MenuItem::with_id(
@@ -206,6 +214,7 @@ pub fn build(app: &mut tauri::App) -> tauri::Result<()> {
             &discord_item,
             &close_item,
             &keys_item,
+            &login_item,
             &update_item,
             &separator_quit,
             &quit_item,
@@ -253,6 +262,13 @@ pub fn build(app: &mut tauri::App) -> tauri::Result<()> {
                 // des touches attend le thread principal.
                 let app = app.clone();
                 std::thread::spawn(move || media::sync_keys(&app));
+            }
+
+            "system_browser_login" => {
+                let values = app.state::<Settings>().update(|v| {
+                    v.system_browser_login = !v.system_browser_login
+                });
+                let _ = login_item.set_checked(values.system_browser_login);
             }
 
             updater::MENU_ID => updater::install_now(app, &update_item),

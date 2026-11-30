@@ -20,6 +20,9 @@ pub struct Values {
     pub close_to_tray: bool,
     /// Les touches multimédia du clavier pilotent Monochrome.
     pub media_keys: bool,
+    /// La connexion Google / GitHub / Discord passe par le navigateur du système
+    /// (voir auth.rs). Décocher pour revenir au comportement d'origine.
+    pub system_browser_login: bool,
 }
 
 impl Default for Values {
@@ -27,6 +30,7 @@ impl Default for Values {
         Self {
             close_to_tray: true,
             media_keys: true,
+            system_browser_login: true,
         }
     }
 }
