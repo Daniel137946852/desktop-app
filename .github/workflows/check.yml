@@ -1,0 +1,97 @@
+name: Check
+
+# Verifie que le projet compile, sans rien publier ni rien modifier.
+# Lancement : onglet Actions > Check > Run workflow, ou automatiquement
+# a chaque push sur main et a chaque pull request.
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows en plus de Linux : le code Discord est different par OS
+        # (#[cfg(target_os = "windows")]), Linux ne compile pas la partie Windows.
+        os: [ubuntu-22.04, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - if: runner.os == 'Linux'
+        name: Install Linux dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src-tauri -> target
+
+      # tauri::generate_context!() exige que le dossier frontendDist (../dist)
+      # existe a la compilation. Un faux index.html suffit pour verifier le Rust.
+      - name: Create placeholder frontend
+        shell: bash
+        run: |
+          mkdir -p dist
+          echo '<!doctype html><title>check</title>' > dist/index.html
+
+      - name: cargo check (debug)
+        run: cargo check --manifest-path src-tauri/Cargo.toml --all-targets
+
+      # Le build release compile du code absent en debug (ex. la recherche
+      # automatique de mise a jour, protegee par cfg(not(debug_assertions))).
+      - name: cargo check (release)
+        run: cargo check --manifest-path src-tauri/Cargo.toml --release
+
+      # Avertissements a titre informatif : ne fait pas echouer le workflow.
+      - name: cargo clippy (release)
+        continue-on-error: true
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --release
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    env:
+      # Meme variable que celle posee par `tauri build` : build "desktop"
+      # (service worker PWA remplace par un stub, voir vite.config.js).
+      TAURI_ENV_PLATFORM: linux
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      # Echoue si bun.lock n'est pas synchronise avec package.json,
+      # exactement comme la release.
+      - run: bun install --frozen-lockfile
+
+      - run: bun run build
