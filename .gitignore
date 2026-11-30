@@ -22,5 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-bun.lock
+# bun.lock doit etre versionne, la CI utilise --frozen-lockfile
 package-lock.json
+
+# Sauvegarde locale de base, voir docs/BASELINE.md
+.baseline/

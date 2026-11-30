@@ -8,6 +8,15 @@ on:
 permissions:
   contents: write
 
+# Une seule release a la fois : sinon deux commits upstream rapproches
+# bumpent la version deux fois et publient deux releases en parallele.
+# Le run en cours n'est jamais annule. Si plusieurs runs attendent, GitHub
+# ne garde que le plus recent, ce qui convient : chaque run resynchronise
+# de toute facon la derniere version d'upstream.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   sync:
     name: Sync upstream and bump version
