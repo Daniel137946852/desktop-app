@@ -1,0 +1,122 @@
+name: Release test
+
+# Construit une version Windows de TEST, sans rien publier, sous deux formes :
+# - un .exe "portable" a lancer directement (artifact monochrome-desktop-test-portable) ;
+# - un installeur (artifact monochrome-desktop-test-windows).
+# Ce sont des "artifacts" de l'execution (onglet Actions > cette execution >
+# Artifacts, conserves 14 jours). Mode d'emploi : docs/TEST-RELEASE.md.
+#
+# Lancement : automatiquement a chaque envoi sur la branche `release-test`,
+# ou a la main (Actions > Release test > Run workflow) une fois ce fichier
+# present sur la branche principale.
+#
+# Differences voulues avec une vraie release :
+# - nom et identifiant "Monochrome Desktop Test" : l'installeur s'installe a
+#   cote d'une eventuelle version officielle sans la remplacer, et ses donnees
+#   (connexion, reglages) restent separees ;
+# - aucune mise a jour automatique : les cles et l'adresse de mise a jour du
+#   projet appartiennent a l'auteur d'origine, une version de test ne doit
+#   jamais proposer de s'y remplacer ;
+# - pas de signature (aucune cle) : Windows affichera un avertissement SmartScreen.
+
+on:
+  push:
+    branches: [release-test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-test
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows installer (test)
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src-tauri -> target
+          key: release-test
+
+      - run: bun install --frozen-lockfile
+
+      # Fichier lu par `tauri build --config` : il est fusionne avec
+      # src-tauri/tauri.conf.json (les tableaux sont remplaces en entier).
+      - name: Write the test configuration
+        shell: bash
+        run: |
+          cat > .release-test.conf.json <<'EOF'
+          {
+            "productName": "Monochrome Desktop Test",
+            "identifier": "com.monochrome-music.monochrome.test",
+            "bundle": {
+              "createUpdaterArtifacts": false
+            },
+            "plugins": {
+              "updater": {
+                "endpoints": ["https://updates.invalid/latest.json"]
+              }
+            }
+          }
+          EOF
+
+      # NSIS seulement : un seul installeur .exe, et pas de MSI (plus lent,
+      # inutile pour tester).
+      - name: Build the test installer
+        run: bun run tauri build --bundles nsis --config .release-test.conf.json
+
+      - name: Describe the installer
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash
+          $mb = [math]::Round($installer.Length / 1MB, 2)
+          "$($installer.Name) : $mb MB"
+          "SHA-256 : $hash"
+          "### $($installer.Name)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "Taille : $mb MB" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "SHA-256 : $hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monochrome-desktop-test-windows
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      # Le .exe que l'installeur embarque est celui que Cargo vient de
+      # produire, avec la configuration de test (identifiant, pas de mise a
+      # jour) : l'interface y est incluse, il fonctionne seul. Il lui faut
+      # seulement WebView2, deja present sur Windows 11.
+      - name: Collect the portable exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force portable | Out-Null
+          Copy-Item src-tauri/target/release/monochromedesktop.exe "portable/Monochrome Desktop Test.exe"
+          $exe = Get-Item "portable/Monochrome Desktop Test.exe"
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+          $mb = [math]::Round($exe.Length / 1MB, 2)
+          "$($exe.Name) : $mb MB"
+          "SHA-256 : $hash"
+          "### $($exe.Name) (portable)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "Taille : $mb MB" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "SHA-256 : $hash" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monochrome-desktop-test-portable
+          path: portable/*.exe
+          if-no-files-found: error
+          retention-days: 14
