@@ -6,11 +6,13 @@ use tauri::{
     webview::PageLoadEvent, window::Color, Manager, WebviewUrl,
     WebviewWindowBuilder, WindowEvent,
 };
+use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_window_state::StateFlags;
 
 mod auth;
 mod discord;
 mod media;
+mod popups;
 mod settings;
 mod tray;
 mod updater;
@@ -122,6 +124,28 @@ pub fn run() {
             .initialization_script(MEDIA_BRIDGE)
             .initialization_script(AUTH_BRIDGE)
             .on_new_window(move |url, features| {
+                // Qui a le droit à une fenêtre intégrée : voir popups.rs.
+                // Les sites externes vont dans le navigateur du système, le
+                // reste (file:, javascript:, ...) est refusé.
+                match popups::classify(&url) {
+                    popups::Popup::InApp => {}
+                    popups::Popup::System => {
+                        if let Err(e) = window_handle
+                            .opener()
+                            .open_url(url.as_str(), None::<&str>)
+                        {
+                            eprintln!("could not open {}: {}", url, e);
+                        }
+
+                        return tauri::webview::NewWindowResponse::Deny;
+                    }
+                    popups::Popup::Deny => {
+                        eprintln!("popup refused: {}", url);
+
+                        return tauri::webview::NewWindowResponse::Deny;
+                    }
+                }
+
                 // Même nanoseconde = même label = erreur de création : on
                 // refuse alors la popup au lieu de faire planter l'app.
                 let nanos = std::time::SystemTime::now()
