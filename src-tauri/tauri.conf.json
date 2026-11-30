@@ -11,7 +11,46 @@
   },
   "app": {
     "security": {
-      "csp": null
+      "csp": {
+        "default-src": ["'self'"],
+        "script-src": [
+          "'self'",
+          "'wasm-unsafe-eval'",
+          "blob:",
+          "https://plausible.canine.tools",
+          "https://challenges.cloudflare.com",
+          "https://cdn.jsdelivr.net",
+          "https://tenor.com"
+        ],
+        "script-src-attr": ["'unsafe-inline'"],
+        "style-src": ["'self'", "'unsafe-inline'", "https:"],
+        "img-src": ["'self'", "data:", "blob:", "https:", "http:"],
+        "media-src": ["'self'", "data:", "blob:", "https:", "http:"],
+        "font-src": ["'self'", "data:", "blob:", "https:"],
+        "connect-src": [
+          "'self'",
+          "ipc:",
+          "http://ipc.localhost",
+          "data:",
+          "blob:",
+          "https:",
+          "http:",
+          "wss:",
+          "ws:"
+        ],
+        "worker-src": ["'self'", "blob:"],
+        "frame-src": [
+          "https://www.youtube.com",
+          "https://www.youtube-nocookie.com",
+          "https://challenges.cloudflare.com",
+          "https://tenor.com",
+          "https://*.tenor.com"
+        ],
+        "object-src": ["'none'"],
+        "base-uri": ["'self'"]
+      },
+      "devCsp": null,
+      "dangerousDisableAssetCspModification": ["style-src"]
     }
   },
   "plugins": {
