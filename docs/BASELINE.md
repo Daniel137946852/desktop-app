@@ -64,6 +64,19 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 - [ ] « No update ready » est grisé quand il n'y a pas de mise à jour
 - [ ] « Quit » ferme l'app
 
+**Tray et lecture (étape 5)**
+- [ ] Clic droit sur l'icône : morceau en cours, Play/Pause, Previous, Next, Show/Hide, trois cases (Discord, Close to tray, Media keys), mise à jour, Quit
+- [ ] Clic gauche sur l'icône : la fenêtre revient au premier plan
+- [ ] Play/Pause, Previous et Next du menu agissent sur la lecture ; le libellé passe de « Play » à « Pause » selon l'état
+- [ ] Le morceau en cours (menu et infobulle de l'icône) suit les changements de morceau ; « Nothing playing » quand rien n'est chargé
+- [ ] Croix de la fenêtre : la fenêtre disparaît, la musique continue, l'icône reste. « Show / Hide » ou clic gauche la ramène
+- [ ] Case « Close to tray » décochée : la croix quitte vraiment l'app
+- [ ] Touches multimédia du clavier (lecture/pause, suivant, précédent) pendant qu'un morceau est chargé : **une seule action par appui** (pas de double déclenchement), même fenêtre cachée ou autre appli au premier plan
+- [ ] Avant d'avoir lancé un morceau, les touches multimédia restent à l'autre appli (navigateur, autre lecteur)
+- [ ] Case « Media keys » décochée : Monochrome ne réagit plus aux touches
+- [ ] « Quit » : l'app se ferme ; relancer : la file d'attente est retrouvée
+- [ ] Les trois cases gardent leur état après relance
+
 **Fenêtre (étape 4)**
 - [ ] Au lancement : pas de flash blanc, la fenêtre apparaît directement sombre
 - [ ] Premier lancement : plein écran. Redimensionner ou déplacer, fermer, relancer : même taille et même position
@@ -99,6 +112,19 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 | `src-tauri/src/lib.rs` | plus de `unwrap()` pouvant faire planter (popup, tray, verrous) ; mise à jour déléguée à `updater.rs` |
 | `src-tauri/src/updater.rs` | nouveau : téléchargement en arrière-plan, installation au clic |
 | `.github/workflows/check.yml` | nouveau : vérifie que tout compile, sans rien publier (voir ci-dessous) |
+
+## Changements de l'étape 5 (tray et lecture)
+
+| Fichier | Changement |
+|---|---|
+| `src-tauri/src/tray.rs` | nouveau : menu complet (morceau en cours, lecture/pause, précédent, suivant, afficher/masquer, 3 cases à cocher, mise à jour, quitter), clic gauche pour ramener la fenêtre, infobulle avec le morceau ; quitter prévient la page avant l'arrêt pour qu'elle écrive la file d'attente et vide l'historique d'écoute |
+| `src-tauri/src/media.rs` | nouveau : envoie les commandes de lecture à la page ; touches multimédia du clavier (lecture/pause, suivant, précédent), prises au système **seulement quand un morceau est chargé** pour ne pas voler les touches aux autres applications |
+| `src-tauri/src/settings.rs` | nouveau : réglages « Close to tray » et « Media keys », mémorisés dans `desktop-settings.json` |
+| `src-tauri/src/lib.rs` | la croix de la fenêtre la cache au lieu de quitter (réglable) ; tray déplacé dans `tray.rs` ; le menu Discord devient une case à cocher |
+| `src-tauri/Cargo.toml` | ajout du plugin `global-shortcut` |
+| `desktop/media-bridge.js` | nouveau : clique sur les boutons du lecteur sur ordre de Rust, et signale le morceau en cours |
+
+Choix à connaître : « Close to tray » est **activé par défaut** (la croix cache la fenêtre, la musique continue, « Quit » dans le tray ferme vraiment). Décocher la case pour retrouver l'ancien comportement.
 
 ## Changements de l'étape 4 (démarrage et fenêtre)
 
