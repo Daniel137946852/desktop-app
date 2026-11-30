@@ -2,14 +2,15 @@ use byteorder::{LittleEndian, ReadBytesExt, WriteBytesExt};
 use serde_json::{json, Value};
 use std::{
     io::{Read, Write},
-    sync::Mutex,
+    sync::{Mutex, MutexGuard},
 };
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
     Manager, State, WebviewUrl, WebviewWindowBuilder,
 };
-use tauri_plugin_updater::UpdaterExt;
+
+mod updater;
 
 #[cfg(target_os = "windows")]
 use std::fs::OpenOptions;
@@ -24,6 +25,12 @@ type DiscordStream = std::fs::File;
 
 #[cfg(not(target_os = "windows"))]
 type DiscordStream = std::os::unix::net::UnixStream;
+
+/// Verrouille un `Mutex` même s'il a été empoisonné par un panic ailleurs.
+/// Un état Discord un peu périmé vaut mieux qu'un crash en cascade de l'app.
+pub(crate) fn lock_or_recover<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 pub struct DiscordIPC {
     pipe: DiscordStream,
@@ -202,7 +209,7 @@ pub fn update_song(
     playing: bool,
 ) {
     {
-        let enabled = state.enabled.lock().unwrap();
+        let enabled = lock_or_recover(&state.enabled);
 
         if !*enabled {
             return;
@@ -214,7 +221,7 @@ pub fn update_song(
         return;
     }
 
-    let mut lock = state.client.lock().unwrap();
+    let mut lock = lock_or_recover(&state.client);
 
     if let Some(client) = lock.as_mut() {
         if let Err(e) = client.update(
@@ -231,7 +238,7 @@ pub fn update_song(
 }
 
 pub fn clear_activity(state: &DiscordState) {
-    let mut lock = state.client.lock().unwrap();
+    let mut lock = lock_or_recover(&state.client);
 
     if let Some(client) = lock.as_mut() {
         let payload = json!({
@@ -294,28 +301,12 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(DiscordState::new())
+        .manage(updater::PendingUpdate::default())
         .invoke_handler(tauri::generate_handler![
             greet,
             discord_update_song
         ])
         .setup(|app| {
-            let updater_handle = app.handle().clone();
-
-            #[cfg(not(debug_assertions))]
-            tauri::async_runtime::spawn(async move {
-                if let Ok(updater) = updater_handle.updater() {
-                    if let Ok(Some(update)) = updater.check().await {
-                        if update
-                            .download_and_install(|_, _| {}, || {})
-                            .await
-                            .is_ok()
-                        {
-                            updater_handle.restart();
-                        }
-                    }
-                }
-            });
-
             let window_handle = app.handle().clone();
 
             WebviewWindowBuilder::new(
@@ -327,26 +318,38 @@ pub fn run() {
             .resizable(true)
             .maximized(true)
             .on_new_window(move |url, features| {
-                let label = format!(
-                    "popup-{}",
-                    std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .unwrap()
-                        .as_nanos()
-                );
+                // Même nanoseconde = même label = erreur de création : on
+                // refuse alors la popup au lieu de faire planter l'app.
+                let nanos = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_nanos())
+                    .unwrap_or_default();
 
-                let window = WebviewWindowBuilder::new(
+                let label = format!("popup-{}", nanos);
+
+                let popup = WebviewWindowBuilder::new(
                     &window_handle,
                     label,
                     WebviewUrl::External(url),
                 )
                 .title("Monochrome Account Linker")
                 .window_features(features)
-                .build()
-                .unwrap();
+                .build();
 
-                tauri::webview::NewWindowResponse::Create {
-                    window,
+                match popup {
+                    Ok(window) => {
+                        tauri::webview::NewWindowResponse::Create {
+                            window,
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!(
+                            "popup window creation failed: {}",
+                            e
+                        );
+
+                        tauri::webview::NewWindowResponse::Deny
+                    }
                 }
             })
             .build()?;
@@ -356,6 +359,15 @@ pub fn run() {
                 "toggle_rpc",
                 "Disable Discord RPC",
                 true,
+                None::<&str>,
+            )?;
+
+            // Désactivée tant qu'aucune mise à jour n'est prête (voir updater.rs).
+            let install_update = MenuItem::with_id(
+                app,
+                updater::MENU_ID,
+                "No update ready",
+                false,
                 None::<&str>,
             )?;
 
@@ -371,18 +383,22 @@ pub fn run() {
                 app,
                 &[
                     &toggle_rpc,
+                    &install_update,
                     &quit,
                 ],
             )?;
 
-            let toggle_rpc_clone = toggle_rpc.clone();
+            // La recherche de mise à jour ne tourne qu'en build release.
+            #[cfg(not(debug_assertions))]
+            updater::spawn_background_checks(
+                app.handle().clone(),
+                install_update.clone(),
+            );
 
-            TrayIconBuilder::new()
-                .icon(
-                    app.default_window_icon()
-                        .unwrap()
-                        .clone()
-                )
+            let toggle_rpc_clone = toggle_rpc.clone();
+            let install_update_clone = install_update.clone();
+
+            let mut tray = TrayIconBuilder::new()
                 .menu(&menu)
                 .on_menu_event(move |app, event| {
                     match event.id().as_ref() {
@@ -391,28 +407,24 @@ pub fn run() {
                                 app.state::<DiscordState>();
 
                             let mut enabled =
-                                state.enabled
-                                    .lock()
-                                    .unwrap();
+                                lock_or_recover(&state.enabled);
 
                             *enabled = !*enabled;
 
                             if *enabled {
-                                toggle_rpc_clone
+                                let _ = toggle_rpc_clone
                                     .set_text(
                                         "Disable Discord RPC"
-                                    )
-                                    .unwrap();
+                                    );
 
                                 println!(
                                     "discord RPC enabled"
                                 );
                             } else {
-                                toggle_rpc_clone
+                                let _ = toggle_rpc_clone
                                     .set_text(
                                         "Enable Discord RPC"
-                                    )
-                                    .unwrap();
+                                    );
 
                                 clear_activity(&state);
 
@@ -422,14 +434,28 @@ pub fn run() {
                             }
                         }
 
+                        updater::MENU_ID => {
+                            updater::install_now(
+                                app,
+                                &install_update_clone,
+                            );
+                        }
+
                         "quit" => {
                             app.exit(0);
                         }
 
                         _ => {}
                     }
-                })
-                .build(app)?;
+                });
+
+            // Sans icône par défaut on garde quand même le tray (icône vide)
+            // plutôt que de planter au lancement.
+            if let Some(icon) = app.default_window_icon() {
+                tray = tray.icon(icon.clone());
+            }
+
+            tray.build(app)?;
 
             Ok(())
         })
