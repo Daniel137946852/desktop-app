@@ -64,6 +64,16 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 - [ ] « No update ready » est grisé quand il n'y a pas de mise à jour
 - [ ] « Quit » ferme l'app
 
+**Discord (Discord doit être lancé)**
+- [ ] Lire un morceau : « Écoute » avec titre, artiste, pochette et barre de progression
+- [ ] Avancer dans le morceau : la barre de progression suit
+- [ ] Pause : l'activité passe en « Paused » (sans barre), puis disparaît après 5 minutes
+- [ ] Changer de morceau : titre et pochette suivent
+- [ ] « Disable Discord RPC » efface la présence ; relancer l'app : le réglage est resté
+- [ ] Lancer Discord **après** l'app, ou le redémarrer pendant la lecture : la présence revient seule (jusqu'à 1 minute)
+- [ ] L'app ne gèle jamais, même si Discord est fermé
+- [ ] Le bouton « Listen on Monochrome » est visible (depuis le compte d'un ami : Discord ne l'affiche pas à soi-même)
+
 **Mise à jour (build release uniquement)**
 - [ ] Publier une version plus récente → après quelques instants l'entrée
       « Install update vX.Y.Z and restart » devient cliquable
@@ -80,6 +90,16 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 | `src-tauri/src/lib.rs` | plus de `unwrap()` pouvant faire planter (popup, tray, verrous) ; mise à jour déléguée à `updater.rs` |
 | `src-tauri/src/updater.rs` | nouveau : téléchargement en arrière-plan, installation au clic |
 | `.github/workflows/check.yml` | nouveau : vérifie que tout compile, sans rien publier (voir ci-dessous) |
+
+## Changements de l'étape 3 (Discord)
+
+| Fichier | Changement |
+|---|---|
+| `src-tauri/src/discord.rs` | nouveau : thread dédié, connexion à la demande et automatique, bouton au bon format, état « en pause », chemins du socket corrigés (macOS, Linux, Flatpak, Snap), réglage mémorisé |
+| `src-tauri/src/lib.rs` | Discord déplacé dans `discord.rs`, script injecté dans la fenêtre, commande `greet` (restée du modèle) supprimée |
+| `desktop/discord-bridge.js` | nouveau : observe la lecture et envoie le morceau en cours à Rust |
+| `desktop/README.md` | nouveau : explique que ce dossier n'est pas écrasé par la CI |
+| `.github/workflows/check.yml` | vérifie aussi la syntaxe de `desktop/*.js` |
 
 ## Vérifier que ça compile, sans rien installer sur le PC
 
