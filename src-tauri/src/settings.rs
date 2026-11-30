@@ -60,7 +60,7 @@ impl Settings {
     pub fn update(&self, change: impl FnOnce(&mut Values)) -> Values {
         let values = {
             let mut guard = lock_or_recover(&self.values);
-            change(&mut *guard);
+            change(&mut guard);
             *guard
         };
 
