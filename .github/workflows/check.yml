@@ -71,6 +71,12 @@ jobs:
       - name: cargo check (release)
         run: cargo check --manifest-path src-tauri/Cargo.toml --release
 
+      # Tests unitaires (ex. politique des popups, popups.rs). Une seule fois,
+      # sur Linux : ils ne dependent pas du systeme.
+      - if: runner.os == 'Linux'
+        name: cargo test
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
       # Avertissements a titre informatif : ne fait pas echouer le workflow.
       - name: cargo clippy (release)
         continue-on-error: true
