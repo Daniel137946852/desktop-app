@@ -64,6 +64,15 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 - [ ] « No update ready » est grisé quand il n'y a pas de mise à jour
 - [ ] « Quit » ferme l'app
 
+**Fenêtre (étape 4)**
+- [ ] Au lancement : pas de flash blanc, la fenêtre apparaît directement sombre
+- [ ] Premier lancement : plein écran. Redimensionner ou déplacer, fermer, relancer : même taille et même position
+- [ ] Fermer en étant agrandi, relancer : la fenêtre est de nouveau agrandie
+- [ ] Débrancher l'écran où la fenêtre était, relancer : elle apparaît quand même sur un écran visible
+- [ ] Lancer l'app une 2e fois (icône, ou menu Démarrer) : aucune 2e fenêtre, la première revient au premier plan, même si elle était réduite
+- [ ] Impossible de réduire la fenêtre sous 400×500
+- [ ] Les popups de connexion (Google, GitHub, Discord) s'ouvrent toujours et ne polluent pas la mémorisation
+
 **Discord (Discord doit être lancé)**
 - [ ] Lire un morceau : « Écoute » avec titre, artiste, pochette et barre de progression
 - [ ] Avancer dans le morceau : la barre de progression suit
@@ -90,6 +99,26 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 | `src-tauri/src/lib.rs` | plus de `unwrap()` pouvant faire planter (popup, tray, verrous) ; mise à jour déléguée à `updater.rs` |
 | `src-tauri/src/updater.rs` | nouveau : téléchargement en arrière-plan, installation au clic |
 | `.github/workflows/check.yml` | nouveau : vérifie que tout compile, sans rien publier (voir ci-dessous) |
+
+## Changements de l'étape 4 (démarrage et fenêtre)
+
+| Fichier | Changement |
+|---|---|
+| `src-tauri/Cargo.toml` | profil `[profile.release]` (taille minimale, LTO) ; `panic` laissé à `unwind` exprès : une panique dans le thread Discord ou mise à jour ne doit pas tuer l'app ; ajout des plugins `single-instance` et `window-state` |
+| `src-tauri/src/lib.rs` | une seule instance (relancer l'app ramène la fenêtre existante) ; taille, position et état agrandi mémorisés ; fenêtre cachée et noire jusqu'à la fin du chargement (plus de flash blanc), avec un filet de sécurité à 8 s ; taille minimale 400×500 |
+| `.github/workflows/size.yml` | nouveau : mesure la taille de l'exe avec le profil par défaut de Cargo puis avec le profil optimisé |
+
+**Mesure faite par `size.yml`** (Windows, exe seul sans installeur, même code des deux côtés, interface web embarquée) :
+
+| Profil | Taille de l'exe |
+|---|---|
+| Défaut de Cargo | 24,55 Mo (25 745 920 octets) |
+| Optimisé (`Cargo.toml`) | 20,44 Mo (21 429 248 octets) |
+| Gain | −4,12 Mo, soit −16,8 % |
+
+Reste à mesurer : la taille de l'installeur, le temps de démarrage et la mémoire (voir « Mesures à faire »).
+
+À noter : `src-tauri/Cargo.lock` ne contient pas encore les deux nouveaux plugins. Cargo les ajoute tout seul au premier build (la CI n'utilise pas `--locked`) ; pour figer le fichier, lancer une fois `cargo check` sur une machine équipée et committer le résultat.
 
 ## Changements de l'étape 3 (Discord)
 
