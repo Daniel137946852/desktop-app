@@ -129,6 +129,8 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 | `package.json`, `bun.lock` | ajout de `@fontsource-variable/inter` 5.3.0 ; le lock a été complété à la main (paquet sans dépendance) et `--frozen-lockfile` dans le Check le vérifie |
 | `.github/workflows/check.yml` | vérifie qu'il ne reste aucun lien Google Fonts dans `dist/index.html`, que les polices sont embarquées, et affiche leur poids et celui de `dist/` |
 
+Mesuré par le Check : 7 fichiers Inter pour 224 Ko au total ; `dist/` pèse 17 Mo (les polices en sont une petite part).
+
 Effet : plus aucune requête vers Google au lancement, texte en Inter même sans réseau, et une feuille de style Noto de plusieurs centaines de règles en moins à analyser. Les caractères non latins passent par les polices du système (la pile de `styles.css` les prévoit). Choisir une police Google dans les réglages continue de fonctionner (réseau requis).
 
 Volontairement laissé de côté, et pourquoi :
@@ -165,6 +167,14 @@ Choix à connaître : « Close to tray » est **activé par défaut** (la croix 
 | Défaut de Cargo | 24,55 Mo (25 745 920 octets) |
 | Optimisé (`Cargo.toml`) | 20,44 Mo (21 429 248 octets) |
 | Gain | −4,12 Mo, soit −16,8 % |
+
+Mesure refaite après l'étape 5 (avec en plus le plugin `global-shortcut`) :
+
+| Profil | Taille de l'exe |
+|---|---|
+| Défaut de Cargo | 24,79 Mo (25 992 704 octets) |
+| Optimisé (`Cargo.toml`) | 20,62 Mo (21 618 176 octets) |
+| Gain | −4,17 Mo, soit −16,8 % |
 
 Reste à mesurer : la taille de l'installeur, le temps de démarrage et la mémoire (voir « Mesures à faire »).
 
