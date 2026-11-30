@@ -100,9 +100,13 @@ pub fn setup(app: &mut tauri::App) {
         handle_urls(app.handle(), &urls);
     }
 
-    // Une version installée enregistre le protocole à l'installation. Pour un
-    // lancement depuis les sources, on l'enregistre à chaque démarrage.
-    #[cfg(all(debug_assertions, any(windows, target_os = "linux")))]
+    // Le programme d'installation enregistre déjà le protocole. Une version
+    // « portable » (un .exe lancé sans installation) ou lancée depuis les
+    // sources n'a pas cette étape : on l'enregistre donc à chaque démarrage,
+    // pour l'utilisateur courant seulement (sans droits administrateur). Il
+    // pointe ainsi toujours vers l'exécutable en cours, même déplacé.
+    // Impossible sous macOS : le protocole y est fixé par l'application.
+    #[cfg(any(windows, target_os = "linux"))]
     {
         if let Err(e) = app.deep_link().register(SCHEME) {
             eprintln!("auth: protocole {SCHEME}:// non enregistré: {e}");
