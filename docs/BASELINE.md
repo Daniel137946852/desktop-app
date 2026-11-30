@@ -64,6 +64,13 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 - [ ] « No update ready » est grisé quand il n'y a pas de mise à jour
 - [ ] « Quit » ferme l'app
 
+**Interface et polices (étape 6)**
+- [ ] L'interface s'affiche en Inter dès le premier affichage, y compris **sans réseau** (couper le Wi-Fi avant de lancer)
+- [ ] Aucune requête vers `fonts.googleapis.com` ni `fonts.gstatic.com` au démarrage
+- [ ] Texte japonais, chinois, coréen, arabe, hébreu, thaï : affiché avec une police du système, sans carrés vides
+- [ ] Choisir une police Google dans les réglages d'apparence fonctionne toujours (réseau requis)
+- [ ] Les graisses (normal, moyen, semi-gras, gras) sont bien distinctes
+
 **Tray et lecture (étape 5)**
 - [ ] Clic droit sur l'icône : morceau en cours, Play/Pause, Previous, Next, Show/Hide, trois cases (Discord, Close to tray, Media keys), mise à jour, Quit
 - [ ] Clic gauche sur l'icône : la fenêtre revient au premier plan
@@ -112,6 +119,23 @@ Bun, Node et Rust ne sont pas installés ici, donc **rien n'a été compilé**.
 | `src-tauri/src/lib.rs` | plus de `unwrap()` pouvant faire planter (popup, tray, verrous) ; mise à jour déléguée à `updater.rs` |
 | `src-tauri/src/updater.rs` | nouveau : téléchargement en arrière-plan, installation au clic |
 | `.github/workflows/check.yml` | nouveau : vérifie que tout compile, sans rien publier (voir ci-dessous) |
+
+## Changements de l'étape 6 (interface et polices)
+
+| Fichier | Changement |
+|---|---|
+| `desktop/vite-plugin-desktop.js` | nouveau, actif pour le build Tauri seulement : retire de la page les liens Google Fonts (Inter et les 23 familles Noto Sans), embarque la police Inter (variable, 7 sous-ensembles, environ 220 Ko, chargés à la demande selon les caractères affichés) et sa licence (`dist/licenses/Inter-OFL.txt`) |
+| `vite.config.js` | plugin React retiré (le projet ne contient aucun fichier JSX), plugin desktop ajouté, `reportCompressedSize: false` |
+| `package.json`, `bun.lock` | ajout de `@fontsource-variable/inter` 5.3.0 ; le lock a été complété à la main (paquet sans dépendance) et `--frozen-lockfile` dans le Check le vérifie |
+| `.github/workflows/check.yml` | vérifie qu'il ne reste aucun lien Google Fonts dans `dist/index.html`, que les polices sont embarquées, et affiche leur poids et celui de `dist/` |
+
+Effet : plus aucune requête vers Google au lancement, texte en Inter même sans réseau, et une feuille de style Noto de plusieurs centaines de règles en moins à analyser. Les caractères non latins passent par les polices du système (la pile de `styles.css` les prévoit). Choisir une police Google dans les réglages continue de fonctionner (réseau requis).
+
+Volontairement laissé de côté, et pourquoi :
+- **Découpage du code (`manualChunks`)** : les bibliothèques lourdes (shaka, hls.js, butterchurn) sont importées statiquement par `js/`, fichiers que la CI écrase. Les regrouper autrement ne change rien au démarrage depuis des fichiers locaux ; le vrai gain serait de les charger à la demande, ce qui demande de modifier `js/`.
+- **Cible du build (`build.target`)** : la valeur par défaut de Vite correspond déjà aux moteurs récents ; l'abaisser alourdirait le code pour rien (WebView2 est mis à jour en continu).
+- **Retrait de dépendances inutiles** (`npm`, `react`, `react-dom`, `cookie-session`, Capacitor Android/iOS) : sans effet sur l'app, le build n'embarque pas ce qui n'est pas importé. Cela ne ferait gagner que du temps d'installation en CI et demande un `bun.lock` régénéré par bun lui-même, que je ne peux pas produire ici.
+- **Fichiers pour le site web dans `dist/`** (`robots.txt`, `sitemap.xml`, balises SEO) : quelques Ko, pas de risque pris pour si peu.
 
 ## Changements de l'étape 5 (tray et lecture)
 
