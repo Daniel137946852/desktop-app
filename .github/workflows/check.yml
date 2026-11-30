@@ -96,6 +96,27 @@ jobs:
 
       - run: bun run build
 
+      # Verifie le build "desktop" (TAURI_ENV_PLATFORM est defini plus haut) :
+      # plus aucun lien Google Fonts dans la page, et la police Inter embarquee.
+      - name: Check desktop build output
+        run: |
+          if grep -Eq 'fonts\.(googleapis|gstatic)\.com' dist/index.html; then
+            echo "dist/index.html contient encore des liens Google Fonts :"
+            grep -En 'fonts\.(googleapis|gstatic)\.com' dist/index.html
+            exit 1
+          fi
+
+          count=$(find dist -name 'inter-*.woff2' | wc -l)
+          echo "Fichiers Inter embarques : $count"
+          test "$count" -ge 7
+
+          echo "Poids des polices Inter :"
+          du -ch dist/assets/inter-*.woff2 | tail -n 1
+          echo "Poids total de dist/ :"
+          du -sh dist
+
+          test -f dist/licenses/Inter-OFL.txt
+
       # Syntaxe des scripts injectes dans la fenetre (dossier desktop/).
       - name: Check desktop scripts
         run: |
