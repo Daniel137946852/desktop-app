@@ -8,6 +8,7 @@ use tauri::{
 };
 use tauri_plugin_window_state::StateFlags;
 
+mod auth;
 mod discord;
 mod media;
 mod settings;
@@ -18,6 +19,7 @@ mod updater;
 /// Ils vivent dans `desktop/` : la CI ne les écrase pas (voir desktop/README.md).
 const DISCORD_BRIDGE: &str = include_str!("../../desktop/discord-bridge.js");
 const MEDIA_BRIDGE: &str = include_str!("../../desktop/media-bridge.js");
+const AUTH_BRIDGE: &str = include_str!("../../desktop/auth-bridge.js");
 
 /// Verrouille un `Mutex` même s'il a été empoisonné par un panic ailleurs.
 /// Un état un peu périmé vaut mieux qu'un crash en cascade de l'app.
@@ -33,6 +35,10 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             tray::show_main(app);
         }))
+        // Liens monochrome://... (retour de la connexion par le navigateur,
+        // voir auth.rs). Après single-instance : une 2e instance lancée par
+        // un lien lui transmet l'adresse (fonction « deep-link » du plugin).
+        .plugin(tauri_plugin_deep_link::init())
         // Mémorise taille, position et état agrandi de la fenêtre principale.
         // Pas la visibilité (gérée plus bas) ni les popups de connexion.
         .plugin(
@@ -57,10 +63,13 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .manage(updater::PendingUpdate::default())
         .manage(media::Keys::default())
+        .manage(auth::Auth::default())
         .invoke_handler(tauri::generate_handler![
             discord::discord_update_song,
             discord::discord_clear_activity,
-            tray::desktop_now_playing
+            tray::desktop_now_playing,
+            auth::desktop_begin_login,
+            auth::desktop_login_via_browser
         ])
         .setup(|app| {
             // Les états doivent exister avant la fenêtre : la page peut
@@ -76,6 +85,8 @@ pub fn run() {
             app.manage(discord::Discord::start(
                 config_dir.map(|dir| dir.join("discord-rpc-disabled")),
             ));
+
+            auth::setup(app);
 
             let window_handle = app.handle().clone();
 
@@ -109,6 +120,7 @@ pub fn run() {
             })
             .initialization_script(DISCORD_BRIDGE)
             .initialization_script(MEDIA_BRIDGE)
+            .initialization_script(AUTH_BRIDGE)
             .on_new_window(move |url, features| {
                 // Même nanoseconde = même label = erreur de création : on
                 // refuse alors la popup au lieu de faire planter l'app.
